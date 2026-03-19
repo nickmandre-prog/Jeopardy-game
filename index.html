@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jeopardy Game</title>
+  <style>
+    :root {
+      --bg: #061a78;
+      --panel: #0b2bb3;
+      --tile: #1239d0;
+      --tile-hover: #1b49ee;
+      --used: #7b7b7b;
+      --gold: #ffd54a;
+      --white: #ffffff;
+      --black: #111111;
+      --green: #2e8b57;
+      --red: #b22222;
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: radial-gradient(circle at top, #1534c7 0%, var(--bg) 45%, #04114b 100%);
+      color: var(--white);
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 16px;
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      gap: 12px;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 8px 20px var(--shadow);
+      backdrop-filter: blur(4px);
+    }
+
+    .score-box {
+      background: var(--white);
+      color: var(--black);
+      border-radius: 10px;
+      min-height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      border: 3px solid #d9d9d9;
+    }
+
+    .player-name {
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .score-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .score-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--white);
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .score-btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+    .score-btn:active {
+      transform: translateY(1px);
+    }
+
+    .plus-btn {
+      background: var(--green);
+    }
+
+    .minus-btn {
+      background: var(--red);
+    }
+
+    .board {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      align-content: start;
+    }
+
+    .category,
+    .tile {
+      background: var(--panel);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 8px 18px var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .category {
+      min-height: 95px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.2;
+      letter-spacing: 0.5px;
+    }
+
+    .tile {
+      min-height: 78px;
+      background: var(--tile);
+      color: var(--gold);
+      font-size: 2rem;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+    }
+
+    .tile:hover:not(.used) {
+      transform: translateY(-2px);
+      background: var(--tile-hover);
+    }
+
+    .tile.used {
+      background: var(--used);
+      color: #e7e7e7;
+      cursor: default;
+    }
+
+    .status-bar {
+      text-align: center;
+      font-size: 0.98rem;
+      opacity: 0.95;
+      min-height: 24px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 12, 55, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      z-index: 1000;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .clue-card {
+      width: min(1000px, 95vw);
+      min-height: 58vh;
+      background: linear-gradient(180deg, #1739cf 0%, #0a248f 100%);
+      border: 4px solid rgba(255, 255, 255, 0.22);
+      border-radius: 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .clue-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-weight: 700;
+      color: #dbe5ff;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-size: 0.95rem;
+    }
+
+    .clue-text {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: clamp(1.6rem, 3.4vw, 2.7rem);
+      font-weight: 700;
+      line-height: 1.28;
+      padding: 8px 16px;
+    }
+
+    .answer-text {
+      text-align: center;
+      font-size: clamp(1.2rem, 2.2vw, 1.7rem);
+      font-weight: 700;
+      color: var(--gold);
+      min-height: 2.2em;
+    }
+
+    .overlay-help {
+      text-align: center;
+      font-size: 1rem;
+      color: #dbe5ff;
+      opacity: 0.95;
+    }
+
+    .winner-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      padding: 24px;
+    }
+
+    .winner-overlay.active {
+      display: flex;
+    }
+
+    .winner-card {
+      width: min(760px, 95vw);
+      background: linear-gradient(180deg, #1d48ff 0%, #0a248f 100%);
+      border: 4px solid var(--gold);
+      border-radius: 24px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    .winner-banner {
+      color: var(--gold);
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+      text-transform: uppercase;
+    }
+
+    .winner-name {
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .winner-score {
+      font-size: clamp(1.5rem, 3vw, 2.3rem);
+      color: #f1f5ff;
+      margin-bottom: 24px;
+    }
+
+    .reset-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--gold);
+      color: #1e2338;
+    }
+
+    @media (max-width: 1100px) {
+      .top-bar {
+        grid-template-columns: repeat(2, minmax(140px, 1fr));
+      }
+
+      .board {
+        grid-template-columns: repeat(7, minmax(110px, 1fr));
+        overflow-x: auto;
+        padding-bottom: 6px;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .top-bar {
+        grid-template-columns: 1fr;
+      }
+
+      .category {
+        min-height: 110px;
+        font-size: 0.9rem;
+      }
+
+      .tile {
+        min-height: 70px;
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar" id="players"></div>
+    <div class="status-bar" id="statusBar">Choose a clue. Press Space to reveal the answer. Press Esc to return to the board.</div>
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="overlay" id="clueOverlay" aria-hidden="true">
+    <div class="clue-card">
+      <div class="clue-meta">
+        <div id="overlayCategory"></div>
+        <div id="overlayValue"></div>
+      </div>
+      <div class="clue-text" id="overlayQuestion"></div>
+      <div class="answer-text" id="overlayAnswer"></div>
+      <div class="overlay-help" id="overlayHelp">Press Space to show the answer</div>
+    </div>
+  </div>
+
+  <div class="winner-overlay" id="winnerOverlay" aria-hidden="true">
+    <div class="winner-card">
+      <div class="winner-banner">Winner</div>
+      <div class="winner-name" id="winnerName"></div>
+      <div class="winner-score" id="winnerScore"></div>
+      <button class="reset-btn" id="resetGameBtn">Reset Game</button>
+    </div>
+  </div>
+
+  <script>
+    const players = [
+      { name: 'Anthony', score: 0 },
+      { name: 'Blakely', score: 0 },
+      { name: 'Elizabeth', score: 0 },
+      { name: 'Nicolas', score: 0 },
+      { name: 'Sofia', score: 0 }
+    ];
+
+    const categories = [
+      {
+        name: 'History of Politics in the United States',
+        clues: [
+          { value: 100, question: 'This document, signed in 1776, declared independence from Great Britain.', answer: 'What is the Declaration of Independence?', used: false },
+          { value: 200, question: 'He was the first President of the United States.', answer: 'Who is George Washington?', used: false },
+          { value: 300, question: 'This war, fought from 1861–1865, determined whether the U.S. would remain unified.', answer: 'What is the Civil War?', used: false },
+          { value: 400, question: 'This amendment gave women the right to vote.', answer: 'What is the 19th Amendment?', used: false },
+          { value: 500, question: 'He issued the Emancipation Proclamation.', answer: 'Who is Abraham Lincoln?', used: false },
+          { value: 600, question: 'This chamber of Congress has the power to confirm Supreme Court justices and presidential Cabinet nominees.', answer: 'What is the Senate?', used: false },
+          { value: 700, question: 'This president resigned from office due to the Watergate scandal.', answer: 'Who is Richard Nixon?', used: false },
+          { value: 800, question: 'This Supreme Court case established judicial review.', answer: 'What is Marbury v. Madison?', used: false },
+          { value: 900, question: 'This legislation outlawed segregation in public places in 1964.', answer: 'What is the Civil Rights Act?', used: false },
+          { value: 1000, question: 'This doctrine, announced in 1823, warned European powers against colonizing the Americas.', answer: 'What is the Monroe Doctrine?', used: false }
+        ]
+      },
+      {
+        name: 'Retail & Fashion',
+        clues: [
+          { value: 100, question: 'This company is known for its iconic “swoosh” logo.', answer: 'What is Nike?', used: false },
+          { value: 200, question: 'This fast-fashion retailer originated in Spain.', answer: 'What is Zara?', used: false },
+          { value: 300, question: 'This luxury fashion house is credited with creating the iconic “Birkin bag.”', answer: 'What is Hermès?', used: false },
+          { value: 400, question: 'This Italian brand’s logo features a Medusa head.', answer: 'What is Versace?', used: false },
+          { value: 500, question: 'This British brand’s historic logo features an equestrian knight and the word “Prorsum.”', answer: 'What is Burberry?', used: false },
+          { value: 600, question: 'This Swedish retailer is known for affordable, trend-driven clothing.', answer: 'What is H&M?', used: false },
+          { value: 700, question: 'This fashion event, held twice a year, showcases designers in New York, Paris, Milan, and London.', answer: 'What is Fashion Week?', used: false },
+          { value: 800, question: 'This brand pioneered the concept of “athleisure” and is based in Canada.', answer: 'What is Lululemon?', used: false },
+          { value: 900, question: 'This conglomerate owns brands like Louis Vuitton and Dior.', answer: 'What is LVMH?', used: false },
+          { value: 1000, question: 'This designer founded his label in 1981 and is known for minimalist, American luxury aesthetics.', answer: 'Who is Calvin Klein?', used: false }
+        ]
+      },
+      {
+        name: 'Alcohol Brands',
+        clues: [
+          { value: 100, question: 'This Mexican beer brand is often served with a lime.', answer: 'What is Corona?', used: false },
+          { value: 200, question: 'This whiskey brand features a black label and originates from Tennessee.', answer: 'What is Jack Daniel’s?', used: false },
+          { value: 300, question: 'This vodka brand is named after the Swedish capital.', answer: 'What is Absolut?', used: false },
+          { value: 400, question: 'This beer company produces Bud Light.', answer: 'What is Anheuser-Busch?', used: false },
+          { value: 500, question: 'This tequila brand is known for its blue bottle and agave imagery.', answer: 'What is Patrón?', used: false },
+          { value: 600, question: 'This champagne brand is associated with luxury and often seen in celebrations.', answer: 'What is Moët & Chandon?', used: false },
+          { value: 700, question: 'This Irish stout beer is known for its dark color and creamy head.', answer: 'What is Guinness?', used: false },
+          { value: 800, question: 'This bourbon brand is named after a U.S. state.', answer: 'What is Kentucky Bourbon?', used: false },
+          { value: 900, question: 'This herbal liqueur brand uses a stag with a glowing cross between its antlers in its logo.', answer: 'What is Jägermeister?', used: false },
+          { value: 1000, question: 'This rum brand is famous for using a bat as its logo.', answer: 'What is Bacardí?', used: false }
+        ]
+      },
+      {
+        name: 'Geography & Countries',
+        clues: [
+          { value: 100, question: 'This country is directly north of the United States.', answer: 'What is Canada?', used: false },
+          { value: 200, question: 'This continent is home to the Sahara Desert.', answer: 'What is Africa?', used: false },
+          { value: 300, question: 'This country has Tokyo as its capital.', answer: 'What is Japan?', used: false },
+          { value: 400, question: 'This river is the longest in the world.', answer: 'What is the Nile?', used: false },
+          { value: 500, question: 'This European country is shaped like a boot.', answer: 'What is Italy?', used: false },
+          { value: 600, question: 'This landmark, known as the “Lost City of the Incas,” is located in Peru.', answer: 'What is Machu Picchu?', used: false },
+          { value: 700, question: 'This country has the most population in the world.', answer: 'What is India?', used: false },
+          { value: 800, question: 'This ancient city carved into sandstone cliffs is located in Jordan.', answer: 'What is Petra?', used: false },
+          { value: 900, question: 'This giant statue overlooking Rio de Janeiro is one of Brazil’s most famous landmarks.', answer: 'What is Christ the Redeemer?', used: false },
+          { value: 1000, question: 'This mountain, a national symbol of Japan, is the country’s highest peak.', answer: 'What is Mount Fuji?', used: false }
+        ]
+      },
+      {
+        name: 'Formula 1',
+        clues: [
+          { value: 100, question: 'This is the current governing body of Formula 1.', answer: 'What is the FIA?', used: false },
+          { value: 200, question: 'This driver has won multiple championships with Red Bull Racing and is dominant in the 2020s.', answer: 'Who is Max Verstappen?', used: false },
+          { value: 300, question: 'This British driver has seven world championships.', answer: 'Who is Lewis Hamilton?', used: false },
+          { value: 400, question: 'This team is known for its iconic red cars.', answer: 'What is Ferrari?', used: false },
+          { value: 500, question: 'This new team joined the Formula 1 grid for the 2026 season.', answer: 'What is Cadillac?', used: false },
+          { value: 600, question: 'This German driver won seven world championships before Hamilton matched him.', answer: 'Who is Michael Schumacher?', used: false },
+          { value: 700, question: 'This rookie joined Red Bull Racing alongside Max Verstappen for the 2026 season.', answer: 'Who is Isack Hadjar?', used: false },
+          { value: 800, question: 'This team is known for its “Silver Arrows” nickname.', answer: 'What is Mercedes?', used: false },
+          { value: 900, question: 'This race is known for its high-speed layout and is held in Italy.', answer: 'What is the Italian Grand Prix (Monza)?', used: false },
+          { value: 1000, question: 'This new Grand Prix city appears on the official 2026 Formula 1 calendar.', answer: 'What is Madrid?', used: false }
+        ]
+      },
+      {
+        name: 'Universities & Their Locations',
+        clues: [
+          { value: 100, question: 'This university is located in Tuscaloosa, Alabama.', answer: 'What is the University of Alabama?', used: false },
+          { value: 200, question: 'This Ivy League school is located in Cambridge, Massachusetts.', answer: 'What is Harvard University?', used: false },
+          { value: 300, question: 'What is the only Ivy League university located in New Jersey.', answer: 'What is Princeton University?', used: false },
+          { value: 400, question: 'This university is located in Austin, Texas.', answer: 'What is the University of Texas?', used: false },
+          { value: 500, question: 'This Ivy League school is located in New Haven, Connecticut.', answer: 'What is Yale University?', used: false },
+          { value: 600, question: 'This private university is located in Nashville, Tennessee.', answer: 'What is Vanderbilt University?', used: false },
+          { value: 700, question: 'This university is located in Durham, North Carolina, and is known for the Blue Devils.', answer: 'What is Duke University?', used: false },
+          { value: 800, question: 'This university is located in Evanston, Illinois, just north of Chicago.', answer: 'What is Northwestern University?', used: false },
+          { value: 900, question: 'This private research university is located in Houston, Texas.', answer: 'What is Rice University?', used: false },
+          { value: 1000, question: 'This university is located in Atlanta, Georgia.', answer: 'What is Emory University?', used: false }
+        ]
+      },
+      {
+        name: 'Weird Science & Nature',
+        clues: [
+          { value: 100, question: 'This animal has three hearts.', answer: 'What is an octopus?', used: false },
+          { value: 200, question: 'In botanical terms, this common yellow fruit is actually a berry.', answer: 'What is a banana?', used: false },
+          { value: 300, question: 'This planet spins in the opposite direction of most planets in our solar system.', answer: 'What is Venus?', used: false },
+          { value: 400, question: 'This animal is famous for producing cube-shaped poop.', answer: 'What is a wombat?', used: false },
+          { value: 500, question: 'This sweet food is famous for basically never spoiling when sealed properly.', answer: 'What is honey?', used: false },
+          { value: 600, question: 'This mammal is the only one naturally capable of true sustained flight.', answer: 'What is a bat?', used: false },
+          { value: 700, question: 'This part of your body has no muscles in it, even though it can move constantly.', answer: 'What is the eyeball?', used: false },
+          { value: 800, question: 'This metal is liquid at room temperature.', answer: 'What is mercury?', used: false },
+          { value: 900, question: 'This animal can regenerate an entire limb in some species.', answer: 'What is a starfish?', used: false },
+          { value: 1000, question: 'This planet’s day is longer than its year.', answer: 'What is Venus?', used: false }
+        ]
+      }
+    ];
+
+    const boardEl = document.getElementById('board');
+    const playersEl = document.getElementById('players');
+    const statusBarEl = document.getElementById('statusBar');
+    const clueOverlayEl = document.getElementById('clueOverlay');
+    const overlayCategoryEl = document.getElementById('overlayCategory');
+    const overlayValueEl = document.getElementById('overlayValue');
+    const overlayQuestionEl = document.getElementById('overlayQuestion');
+    const overlayAnswerEl = document.getElementById('overlayAnswer');
+    const overlayHelpEl = document.getElementById('overlayHelp');
+    const winnerOverlayEl = document.getElementById('winnerOverlay');
+    const winnerNameEl = document.getElementById('winnerName');
+    const winnerScoreEl = document.getElementById('winnerScore');
+    const resetGameBtn = document.getElementById('resetGameBtn');
+
+    let activeClue = null;
+    let answerRevealed = false;
+    let currentClueValue = 0;
+
+    function renderPlayers() {
+      playersEl.innerHTML = '';
+      players.forEach((player, index) => {
+        const card = document.createElement('div');
+        card.className = 'player-card';
+
+        const scoreBox = document.createElement('div');
+        scoreBox.className = 'score-box';
+        scoreBox.id = `score-${index}`;
+        scoreBox.textContent = player.score;
+
+        const name = document.createElement('div');
+        name.className = 'player-name';
+        name.textContent = player.name;
+
+        const controls = document.createElement('div');
+        controls.className = 'score-controls';
+
+        const plusBtn = document.createElement('button');
+        plusBtn.className = 'score-btn plus-btn';
+        plusBtn.textContent = '+100';
+        plusBtn.addEventListener('click', () => changeScore(index, 100));
+
+        const minusBtn = document.createElement('button');
+        minusBtn.className = 'score-btn minus-btn';
+        minusBtn.textContent = '-100';
+        minusBtn.addEventListener('click', () => changeScore(index, -100));
+
+        controls.appendChild(plusBtn);
+        controls.appendChild(minusBtn);
+        card.appendChild(scoreBox);
+        card.appendChild(name);
+        card.appendChild(controls);
+        playersEl.appendChild(card);
+      });
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+
+      categories.forEach(category => {
+        const categoryCell = document.createElement('div');
+        categoryCell.className = 'category';
+        categoryCell.textContent = category.name;
+        boardEl.appendChild(categoryCell);
+      });
+
+      for (let row = 0; row < 10; row++) {
+        categories.forEach((category, categoryIndex) => {
+          const clue = category.clues[row];
+          const tile = document.createElement('div');
+          tile.className = `tile${clue.used ? ' used' : ''}`;
+          tile.dataset.category = categoryIndex;
+          tile.dataset.row = row;
+          tile.textContent = clue.used ? '' : clue.value;
+
+          if (!clue.used) {
+            tile.addEventListener('click', () => openClue(categoryIndex, row));
+          }
+
+          boardEl.appendChild(tile);
+        });
+      }
+    }
+
+    function changeScore(playerIndex, amount) {
+      players[playerIndex].score += amount;
+      const scoreEl = document.getElementById(`score-${playerIndex}`);
+      scoreEl.textContent = players[playerIndex].score;
+    }
+
+    function openClue(categoryIndex, rowIndex) {
+      const clue = categories[categoryIndex].clues[rowIndex];
+      if (clue.used) return;
+
+      activeClue = { categoryIndex, rowIndex };
+      answerRevealed = false;
+      currentClueValue = clue.value;
+
+      overlayCategoryEl.textContent = categories[categoryIndex].name;
+      overlayValueEl.textContent = `$${clue.value}`;
+      overlayQuestionEl.textContent = clue.question;
+      overlayAnswerEl.textContent = '';
+      overlayHelpEl.textContent = 'Press Space to show the answer';
+      clueOverlayEl.classList.add('active');
+      clueOverlayEl.setAttribute('aria-hidden', 'false');
+      statusBarEl.textContent = `Current clue value: $${currentClueValue}. Use the player buttons to add or subtract 100-point increments after the clue.`;
+    }
+
+    function revealAnswer() {
+      if (!activeClue || answerRevealed) return;
+      const { categoryIndex, rowIndex } = activeClue;
+      const clue = categories[categoryIndex].clues[rowIndex];
+      overlayAnswerEl.textContent = clue.answer;
+      overlayHelpEl.textContent = 'Press Esc to return to the board';
+      answerRevealed = true;
+    }
+
+    function closeClue() {
+      if (!activeClue) return;
+
+      const { categoryIndex, rowIndex } = activeClue;
+      categories[categoryIndex].clues[rowIndex].used = true;
+      activeClue = null;
+      answerRevealed = false;
+      currentClueValue = 0;
+
+      clueOverlayEl.classList.remove('active');
+      clueOverlayEl.setAttribute('aria-hidden', 'true');
+      renderBoard();
+      statusBarEl.textContent = 'Choose a clue. Press Space to reveal the answer. Press Esc to return to the board.';
+      checkGameEnd();
+    }
+
+    function checkGameEnd() {
+      const allUsed = categories.every(category => category.clues.every(clue => clue.used));
+      if (!allUsed) return;
+
+      const maxScore = Math.max(...players.map(player => player.score));
+      const winners = players.filter(player => player.score === maxScore);
+      const winnerNames = winners.map(player => player.name).join(' & ');
+
+      winnerNameEl.textContent = winnerNames;
+      winnerScoreEl.textContent = `${maxScore} points`;
+      winnerOverlayEl.classList.add('active');
+      winnerOverlayEl.setAttribute('aria-hidden', 'false');
+    }
+
+    function resetGame() {
+      players.forEach(player => {
+        player.score = 0;
+      });
+
+      categories.forEach(category => {
+        category.clues.forEach(clue => {
+          clue.used = false;
+        });
+      });
+
+      activeClue = null;
+      answerRevealed = false;
+      currentClueValue = 0;
+      winnerOverlayEl.classList.remove('active');
+      winnerOverlayEl.setAttribute('aria-hidden', 'true');
+      clueOverlayEl.classList.remove('active');
+      clueOverlayEl.setAttribute('aria-hidden', 'true');
+      renderPlayers();
+      renderBoard();
+      statusBarEl.textContent = 'Choose a clue. Press Space to reveal the answer. Press Esc to return to the board.';
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (winnerOverlayEl.classList.contains('active')) {
+        if (event.key === 'Escape') {
+          winnerOverlayEl.classList.remove('active');
+          winnerOverlayEl.setAttribute('aria-hidden', 'true');
+        }
+        return;
+      }
+
+      if (!clueOverlayEl.classList.contains('active')) return;
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        revealAnswer();
+      }
+
+      if (event.key === 'Escape') {
+        closeClue();
+      }
+    });
+
+    resetGameBtn.addEventListener('click', resetGame);
+
+    renderPlayers();
+    renderBoard();
+  </script>
+</body>
+</html>
